@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{fmt::Display, path::PathBuf};
 
 use anyhow::Result;
 use clap::{Parser, ValueEnum};
@@ -18,6 +18,16 @@ enum SortBy {
     Category,
 }
 
+impl Display for SortBy{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", match self {
+            Self::Name => "name",
+            Self::Completion=> "completion",
+            Self::Category=> "category",
+        })
+    }
+}
+
 /**
 list all the projects
 */
@@ -29,8 +39,8 @@ pub(crate) struct ProjectList {
     #[arg(short, long)]
     state: bool,
 
-    #[arg(long)]
-    sort_by: Option<SortBy>,
+    #[arg(long, default_value_t = SortBy::Name)]
+    sort_by: SortBy,
 
     #[arg(long, value_delimiter = ',', default_value = "")]
     kinds: Vec<String>,
@@ -43,10 +53,14 @@ pub(crate) struct ProjectList {
 }
 
 impl ProjectList {
-    fn generate_location_string(project: &Project, home_dir: &Option<PathBuf>) -> FormattedString {
+    fn generate_location_string(
+        opts: &Opts,
+        project: &Project,
+        home_dir: &Option<PathBuf>,
+    ) -> FormattedString {
         let loc_string = match &project.location {
             Some(Location::Local(project_location)) => {
-                let display_location = if let Some(home) = &home_dir {
+                let display_location = if let Some(home) = &home_dir && opts.is_tty{
                     match project_location.strip_prefix(home) {
                         Ok(relative) => {
                             if relative.as_os_str().is_empty() {
@@ -70,9 +84,12 @@ impl ProjectList {
             }
         };
 
-        return FormattedString::new(loc_string)
-            .color(ANSIColor::BLUE)
-            .bold();
+        let a = FormattedString::new(loc_string);
+        if opts.is_tty {
+            a.color(ANSIColor::BLUE).bold()
+        } else {
+            a
+        }
     }
 
     fn compare_todo(
@@ -107,7 +124,7 @@ impl ProjectList {
         return a.cmp(b);
     }
 
-    pub fn run(&self, _: &Opts, storage: &mut Box<dyn ProjectStorage>) -> Result<()> {
+    pub fn run(&self, opts: &Opts, storage: &mut Box<dyn ProjectStorage>) -> Result<()> {
         let paths = storage.get_projects_path()?;
         let home_dir = dirs::home_dir();
 
@@ -138,13 +155,11 @@ impl ProjectList {
             })
             .collect();
 
-        if let Some(sort) = &self.sort_by {
-            match sort {
+            match self.sort_by{
                 SortBy::Name => projects.sort_by(ProjectList::compare_name),
                 SortBy::Completion => projects.sort_by(ProjectList::compare_todo),
                 SortBy::Category => projects.sort_by(ProjectList::compare_category),
             }
-        }
 
         let mut col_names = vec!["project"];
         if self.state {
@@ -158,7 +173,10 @@ impl ProjectList {
             prefix.push_str(path.to_string());
 
             if self.location {
-                prefix.push_fmtstr(ProjectList::generate_location_string(&project, &home_dir));
+                prefix.push_str("@");
+                prefix.push_fmtstr(ProjectList::generate_location_string(
+                    &opts, &project, &home_dir,
+                ));
             }
 
             let done = project.get_done_difficulty();

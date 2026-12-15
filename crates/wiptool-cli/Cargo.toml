@@ -16,6 +16,7 @@ env_logger.workspace = true
 log.workspace = true
 wiptool-core = { path = "../wiptool-core" }
 wiptool-dbs = { path = "../wiptool-dbs" }
+libc = "0.2"
 
 [dev-dependencies]
 toml.workspace = true

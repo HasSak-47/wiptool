@@ -32,6 +32,11 @@ fn data_dir() -> PathBuf {
     d
 }
 
+fn use_color() -> bool {
+    use libc::{isatty, STDOUT_FILENO};
+    return unsafe { isatty(STDOUT_FILENO) == 1 };
+}
+
 #[derive(Args, Debug, Default, Clone)]
 pub(crate) struct Opts {
     #[arg(long, default_value_t = false)]
@@ -39,6 +44,9 @@ pub(crate) struct Opts {
 
     #[arg(short, long)]
     verbose: bool,
+
+    #[arg(short, long, default_value_t = use_color() )]
+    is_tty: bool,
 
     #[arg(short, long, default_value_os_t = data_dir())]
     pub(crate) db_path: PathBuf,

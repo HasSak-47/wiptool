@@ -870,6 +870,7 @@ dependencies = [
  "clap_complete",
  "dirs",
  "env_logger",
+ "libc",
  "log",
  "toml",
  "wiptool-core",

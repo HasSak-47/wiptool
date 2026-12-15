@@ -19,11 +19,11 @@ pub struct TableGenerator {
 
 impl TableGenerator {
     pub fn new<I: IntoIterator<Item = impl Into<FormattedText>>>(headers: I) -> Self {
-        let mut gen = Self {
+        let mut generator = Self {
             entries: Vec::new(),
             headers: Vec::new(),
         };
-        gen.headers = headers
+        generator.headers = headers
             .into_iter()
             .map(|f| Header {
                 width: 0,
@@ -31,7 +31,7 @@ impl TableGenerator {
             })
             .collect();
 
-        return gen;
+        return generator;
     }
 
     pub fn add_entry(&mut self, v: Vec<FormattedText>) {
