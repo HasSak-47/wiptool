@@ -1,19 +1,20 @@
-pub mod add_task;
-pub mod edit_task;
-pub mod list_tasks;
-pub mod mark_task;
-pub mod promote_task;
-pub mod remove_task;
-pub mod rename_task;
+pub mod add;
+pub mod edit;
+pub mod list;
+pub mod mark;
+pub mod promote;
+pub mod remove;
+pub mod rename;
 
-use add_task::*;
-use list_tasks::*;
-use mark_task::*;
-use promote_task::*;
-use remove_task::*;
-use rename_task::*;
+use add::*;
+use edit::*;
+use list::*;
+use mark::*;
+use promote::*;
+use remove::*;
+use rename::*;
 
-use crate::cli::{tasks::edit_task::EditTask, Opts};
+use crate::cli::Opts;
 use clap::Subcommand;
 use wiptool_core::ProjectStorage;
 

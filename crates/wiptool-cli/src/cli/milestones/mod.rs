@@ -1,15 +1,15 @@
 use clap::Subcommand;
 
-pub mod add_milestone;
-pub mod list_milestones;
-pub mod rename_milestone;
-pub mod set_current_milestone;
+pub mod add;
+pub mod list;
+pub mod rename;
+pub mod set_current;
 pub mod set_status;
 
-use add_milestone::*;
-use list_milestones::*;
-use rename_milestone::*;
-use set_current_milestone::*;
+use add::*;
+use list::*;
+use rename::*;
+use set_current::*;
 
 use crate::cli::{milestones::set_status::SetStatus, Opts};
 use wiptool_core::ProjectStorage;

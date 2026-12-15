@@ -1,17 +1,17 @@
 use clap::Subcommand;
 
-pub mod delete_project;
-pub mod init_project;
+pub mod delete;
+pub mod init;
 pub mod list;
-pub mod new_project;
-pub mod rename_project;
-pub mod set_subproject;
+pub mod new;
+pub mod rename;
+pub mod set;
 
-use delete_project::*;
-use init_project::*;
+use delete::*;
+use init::*;
 use list::*;
-use new_project::*;
-use rename_project::*;
+use new::*;
+use rename::*;
 
 use crate::cli::Opts;
 use wiptool_core::ProjectStorage;
