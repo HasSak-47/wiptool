@@ -1,7 +1,7 @@
 mod cli;
-mod completion_data;
 mod formatted_text;
 mod inner_log;
+mod table;
 
 use anyhow::Result;
 

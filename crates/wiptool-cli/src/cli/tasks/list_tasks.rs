@@ -1,7 +1,10 @@
 use anyhow::Result;
 use clap::Parser;
 
-use crate::cli::{get_project_path, Opts};
+use crate::{
+    cli::{get_project_path, Opts},
+    table::TableGenerator,
+};
 use wiptool_core::{Milestone, ProjectStorage, Task};
 
 /**
@@ -75,6 +78,8 @@ impl ListTasks {
             .collect();
         tasks.sort_by(|(a, _), (b, _)| a.cmp(b));
 
+        let mut table = TableGenerator::new(["task", "priority", "difficulty", "estimate"]);
+
         for (name, task) in tasks {
             let state = if task.todo { "todo" } else { "done" };
             let priority = task
@@ -89,10 +94,19 @@ impl ListTasks {
                 .time_estimate
                 .map(|value| format!("{value} min"))
                 .unwrap_or_else(|| "—".to_string());
-            println!(
-                "{state:4} {name} | priority: {priority} | difficulty: {difficulty} | estimate: {estimate}"
-            );
+
+            table.add_entry(vec![
+                format!("{state:4} {name}").into(),
+                priority.into(),
+                difficulty.into(),
+                estimate.into(),
+            ]);
         }
+
+        table
+            .format_as_list()
+            .iter()
+            .for_each(|line| println!("{line}"));
 
         Ok(())
     }

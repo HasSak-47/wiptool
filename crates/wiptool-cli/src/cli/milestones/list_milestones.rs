@@ -1,15 +1,18 @@
 use anyhow::Result;
 use clap::Parser;
 
-use crate::cli::Opts;
-use wiptool_core::{Milestone, ProjectDir, ProjectStorage};
+use crate::{
+    cli::{get_project_path, Opts},
+    table::TableGenerator,
+};
+use wiptool_core::{Milestone, ProjectStorage};
 
 /**
 lists milestones for a project
 */
 #[derive(Parser, Clone)]
 pub(crate) struct ListMilestones {
-    project: String,
+    project: Option<String>,
 }
 
 impl ListMilestones {
@@ -34,21 +37,25 @@ impl ListMilestones {
     }
 
     pub fn run(&self, _: &Opts, storage: &mut Box<dyn ProjectStorage>) -> Result<()> {
-        let path = ProjectDir::parse(
-            self.project.clone() + if self.project.ends_with("/") { "" } else { "/" },
-        )?;
+        let path = get_project_path(&self.project, storage)?;
         let project = storage.get_project(path.clone())?;
         let current = project.current_milestone;
 
+        let mut table = TableGenerator::new(["milestone", "status", "completion"]);
+
         for (name, milestone) in storage.get_milestones(path)? {
             let marker = if name == current { "*" } else { " " };
-            println!(
-                "{marker} @{} | {} | {:.1}%",
-                name,
-                milestone.status,
-                Self::completion(&milestone) * 100.
-            );
+            table.add_entry(vec![
+                format!("{marker} @{name}").into(),
+                milestone.status.to_string().into(),
+                format!("{:.1}%", Self::completion(&milestone) * 100.).into(),
+            ]);
         }
+
+        table
+            .format_as_list()
+            .iter()
+            .for_each(|line| println!("{line}"));
 
         Ok(())
     }

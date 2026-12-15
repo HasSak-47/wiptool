@@ -5,8 +5,8 @@ use clap::{Parser, ValueEnum};
 
 use crate::{
     cli::Opts,
-    completion_data::CompletionFormatGenerator,
     formatted_text::{ANSIColor, FormattedString, FormattedText},
+    table::TableGenerator,
 };
 use wiptool_core::{Location, Project, ProjectDir, ProjectStorage, Status};
 
@@ -23,9 +23,6 @@ list all the projects
 */
 #[derive(Parser, Clone)]
 pub(crate) struct ProjectList {
-    #[arg(short, long)]
-    color: bool,
-
     #[arg(short, long)]
     location: bool,
 
@@ -149,7 +146,12 @@ impl ProjectList {
             }
         }
 
-        let mut formats = CompletionFormatGenerator::new();
+        let mut col_names = vec!["project"];
+        if self.state {
+            col_names.extend(&["completion", "dif", "todo dif"]);
+        }
+
+        let mut formats = TableGenerator::new(col_names);
 
         for (path, project) in projects {
             let mut prefix = FormattedText::new();
@@ -159,17 +161,32 @@ impl ProjectList {
                 prefix.push_fmtstr(ProjectList::generate_location_string(&project, &home_dir));
             }
 
-            formats.add_state(
-                prefix,
-                project.get_todo_difficulty(),
-                project.get_difficulty(),
-                None,
-            );
+            let done = project.get_done_difficulty();
+            let todo = project.get_todo_difficulty();
+            let comp = if done + todo != 0. {
+                todo / (done + todo)
+            } else {
+                1.
+            };
+
+            let mut e = vec![prefix];
+            if self.state {
+                e.extend([
+                    format!("{comp:5.1}%").into(),
+                    format!("{:.2}", done + todo).into(),
+                    format!("{todo:.2}").into(),
+                ]);
+            }
+            formats.add_entry(e);
         }
 
-        for fmt in formats.format() {
-            println!("{fmt}");
+        if self.state {
+            formats.format_as_table()
+        } else {
+            formats.format_as_list()
         }
+        .iter()
+        .for_each(|a| println!("{a}"));
 
         Ok(())
     }
