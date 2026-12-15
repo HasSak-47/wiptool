@@ -2,6 +2,7 @@ mod cli;
 mod formatted_text;
 mod inner_log;
 mod table;
+mod tui;
 
 use anyhow::Result;
 

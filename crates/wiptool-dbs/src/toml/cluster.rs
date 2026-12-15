@@ -1,6 +1,6 @@
-use wiptool_core::{repr, Location, PathSegment, ProjectDir, ProjectStorage, Status};
+use wiptool_core::{Location, PathSegment, ProjectDir, ProjectStorage, Status, repr};
 
-use anyhow::{anyhow, bail, ensure, Result};
+use anyhow::{Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use std::{
@@ -11,8 +11,8 @@ use std::{
 };
 
 use crate::{
-    toml::{TomlMilestone, TomlProject, TomlProjectHeader, TomlTask},
     StatusDB,
+    toml::{TomlMilestone, TomlProject, TomlProjectHeader, TomlTask},
 };
 
 #[derive(Debug, Serialize, Deserialize)]

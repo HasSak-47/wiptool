@@ -17,6 +17,8 @@ log.workspace = true
 wiptool-core = { path = "../wiptool-core" }
 wiptool-dbs = { path = "../wiptool-dbs" }
 libc = "0.2"
+ratatui = "0.30.2"
+crossterm = "0.29.0"
 
 [dev-dependencies]
 toml.workspace = true

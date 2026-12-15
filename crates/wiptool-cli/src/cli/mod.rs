@@ -6,7 +6,7 @@ pub mod tasks;
 
 use std::{env::current_dir, fs::File, path::PathBuf};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
 
 use crate::cli::{milestones::MilestoneCommands, projects::ProjectCommands, tasks::TaskCommands};
@@ -15,7 +15,7 @@ use wiptool_core::{Location, ProjectDir, ProjectStorage};
 use self::completion::Completion;
 
 #[derive(Parser, Clone)]
-#[command(version, about, long_about = None)]
+#[command(name="wiptool", version, about, long_about = None)]
 struct Cli {
     #[command(flatten)]
     opts: Opts,
@@ -32,8 +32,8 @@ fn data_dir() -> PathBuf {
     d
 }
 
-fn use_color() -> bool {
-    use libc::{isatty, STDOUT_FILENO};
+fn is_tty() -> bool {
+    use libc::{STDOUT_FILENO, isatty};
     return unsafe { isatty(STDOUT_FILENO) == 1 };
 }
 
@@ -45,7 +45,7 @@ pub(crate) struct Opts {
     #[arg(short, long)]
     verbose: bool,
 
-    #[arg(short, long, default_value_t = use_color() )]
+    #[arg(short, long, default_value_t = is_tty() )]
     is_tty: bool,
 
     #[arg(short, long, default_value_os_t = data_dir())]
