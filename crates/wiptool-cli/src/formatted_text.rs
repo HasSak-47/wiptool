@@ -59,7 +59,7 @@ pub struct FormattedString {
 
 impl FormattedString {
     pub fn new<S: ToString>(string: S) -> Self {
-        FormattedString {
+        Self {
             string: string.to_string(),
             color: None,
             bold: false,
@@ -81,6 +81,12 @@ impl FormattedString {
     pub fn italics(mut self) -> Self {
         self.italics = true;
         return self;
+    }
+}
+
+impl<S: AsRef<str>> From<S> for FormattedString {
+    fn from(value: S) -> Self {
+        Self::new(value.as_ref())
     }
 }
 
@@ -145,6 +151,49 @@ impl FormattedText {
         }
 
         return len;
+    }
+
+    pub fn ansi_len(&self) -> usize {
+        return self.to_string().len();
+    }
+}
+
+impl<S: AsRef<str>> From<S> for FormattedText {
+    fn from(value: S) -> Self {
+        let mut text = Self::new();
+        text.push_fmtstr(FormattedString::from(value.as_ref()));
+        text
+    }
+}
+
+impl From<FormattedString> for FormattedText {
+    fn from(value: FormattedString) -> Self {
+        let mut text = Self::new();
+        text.push_fmtstr(value);
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FormattedString, FormattedText};
+
+    #[test]
+    fn strings_convert_into_formatted_strings() {
+        let owned: FormattedString = String::from("owned").into();
+        let borrowed: FormattedString = "borrowed".into();
+
+        assert_eq!(owned.to_string(), "owned");
+        assert_eq!(borrowed.to_string(), "borrowed");
+    }
+
+    #[test]
+    fn strings_convert_into_formatted_text() {
+        let owned: FormattedText = String::from("owned").into();
+        let borrowed: FormattedText = "borrowed".into();
+
+        assert_eq!(owned.to_string(), "owned");
+        assert_eq!(borrowed.to_string(), "borrowed");
     }
 }
 

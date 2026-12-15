@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::{Parser, ValueEnum};
 
-use crate::cli::{
+use crate::{
+    cli::Opts,
+    completion_data::CompletionFormatGenerator,
     formatted_text::{ANSIColor, FormattedString, FormattedText},
-    Opts,
 };
 use wiptool_core::{Location, Project, ProjectDir, ProjectStorage, Status};
 
@@ -45,22 +46,6 @@ pub(crate) struct ProjectList {
 }
 
 impl ProjectList {
-    fn generate_state_string(project: &Project) -> String {
-        let done_difficulty = project.get_done_difficulty();
-        let todo_difficulty = project.get_todo_difficulty();
-        let overall_difficulty = done_difficulty + todo_difficulty;
-        let completion = if overall_difficulty == 0. {
-            1.
-        } else {
-            done_difficulty / overall_difficulty
-        };
-
-        return format!(
-            "completion: {:.1}% | dif: {overall_difficulty:.2} | todo dif: {todo_difficulty:.2}",
-            completion * 100.
-        );
-    }
-
     fn generate_location_string(project: &Project, home_dir: &Option<PathBuf>) -> FormattedString {
         let loc_string = match &project.location {
             Some(Location::Local(project_location)) => {
@@ -164,8 +149,7 @@ impl ProjectList {
             }
         }
 
-        let mut formats = Vec::new();
-        let mut max_len_prefix = 0;
+        let mut formats = CompletionFormatGenerator::new();
 
         for (path, project) in projects {
             let mut prefix = FormattedText::new();
@@ -175,20 +159,16 @@ impl ProjectList {
                 prefix.push_fmtstr(ProjectList::generate_location_string(&project, &home_dir));
             }
 
-            let prefix = prefix.to_string();
-            max_len_prefix = std::cmp::max(prefix.len(), max_len_prefix);
-
-            let postfix = if self.state {
-                format!(" | {}", ProjectList::generate_state_string(&project))
-            } else {
-                String::new()
-            };
-
-            formats.push((prefix, postfix));
+            formats.add_state(
+                prefix,
+                project.get_todo_difficulty(),
+                project.get_difficulty(),
+                None,
+            );
         }
 
-        for (prefix, postfix) in formats {
-            println!("{prefix:<max_len_prefix$}{postfix}");
+        for fmt in formats.format() {
+            println!("{fmt}");
         }
 
         Ok(())

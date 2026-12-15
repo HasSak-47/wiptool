@@ -4,8 +4,6 @@
  */
 use std::{collections::HashMap, fmt, path::PathBuf, str::FromStr};
 
-use crate::ProjectDir;
-
 use super::version::Version;
 use serde::{Deserialize, Serialize};
 
