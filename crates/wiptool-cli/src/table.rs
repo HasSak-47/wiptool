@@ -84,12 +84,17 @@ impl TableGenerator {
     }
 
     pub fn format_as_list(self) -> Vec<String> {
+        let single_col = self.headers.len() == 1;
         self.entries
             .into_iter()
             .map(|entry| {
                 let ansi_width = entry.v[0].ansi_len();
                 let non_ansi_width = entry.v[0].len();
-                let width = self.headers[0].width + (ansi_width - non_ansi_width);
+                let width = if !single_col {
+                    self.headers[0].width + (ansi_width - non_ansi_width)
+                } else {
+                    0
+                };
                 let mut root = format!("{:<width$}", entry.v[0].to_string());
 
                 for (h, i) in self.headers.iter().skip(1).zip(entry.v.iter().skip(1)) {
@@ -97,7 +102,7 @@ impl TableGenerator {
                         " | {}: {:>width$}",
                         h.name.to_string(),
                         i.to_string(),
-                        width = h.width,
+                        width = if !single_col { h.width } else { 0 },
                     );
                 }
 

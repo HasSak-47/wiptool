@@ -2,9 +2,9 @@
 use std::fmt::Display;
 
 use anyhow::{self, bail, ensure, Result};
-use serde::de::Error as DeError;
-use serde::ser::Error as SerError;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{
+    de::Error as DeError, ser::Error as SerError, Deserialize, Deserializer, Serialize, Serializer,
+};
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum PathSegmentKind {

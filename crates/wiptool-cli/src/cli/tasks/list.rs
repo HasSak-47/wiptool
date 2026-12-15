@@ -54,6 +54,7 @@ impl ListTasks {
     }
 
     pub fn run(&self, _: &Opts, storage: &mut Box<dyn ProjectStorage>) -> Result<()> {
+        println!("{:?}", self.project);
         let project_path = get_project_path(&self.project, storage)?;
         let project = storage.get_project(project_path.clone())?;
         let milestone_name = self
