@@ -3,12 +3,16 @@ name = "wiptool-dbs"
 version.workspace = true
 edition.workspace = true
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 anyhow.workspace = true
 log.workspace = true
 serde.workspace = true
 toml.workspace = true
 wiptool-core = { path = "../wiptool-core" }
+
 
 [dev-dependencies]
 serde_json.workspace = true

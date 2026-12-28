@@ -1,10 +1,10 @@
 use std::{env::current_dir, path::PathBuf};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use clap::Parser;
 
 use crate::cli::Opts;
-use wiptool_core::{repr, Location, ProjectDir, ProjectStorage};
+use wiptool_core::{Location, ProjectDir, ProjectStorage, repr};
 
 /**
 creates new project and status.toml
@@ -64,9 +64,12 @@ impl NewProject {
 
 #[cfg(test)]
 mod tests {
+    use crate::cli::Loader;
+
     use super::*;
     use std::{
         fs::File,
+        sync::{Arc, Mutex},
         time::{SystemTime, UNIX_EPOCH},
     };
     use wiptool_core::{Milestone, Status};
@@ -97,7 +100,13 @@ mod tests {
             db_path,
             ..Opts::default()
         };
-        let cluster = StatusCluster::load(&opts.db_path).expect("load empty cluster db");
+        println!("{}", opts.db_path.display());
+        let cluster = StatusCluster::load(
+            Arc::new(Mutex::new(Loader {})),
+            Some(Arc::new(Mutex::new(Loader {}))),
+            &opts.db_path,
+        )
+        .expect("load empty cluster db");
         let mut storage: Box<dyn ProjectStorage> = Box::new(cluster);
 
         NewProject {
@@ -148,7 +157,12 @@ mod tests {
             db_path,
             ..Opts::default()
         };
-        let cluster = StatusCluster::load(&opts.db_path).expect("load empty cluster db");
+        let cluster = StatusCluster::load(
+            Arc::new(Mutex::new(Loader {})),
+            Some(Arc::new(Mutex::new(Loader {}))),
+            &opts.db_path,
+        )
+        .expect("load empty cluster db");
         let mut storage: Box<dyn ProjectStorage> = Box::new(cluster);
 
         NewProject {
@@ -188,7 +202,12 @@ mod tests {
             db_path,
             ..Opts::default()
         };
-        let cluster = StatusCluster::load(&opts.db_path).expect("load empty cluster db");
+        let cluster = StatusCluster::load(
+            Arc::new(Mutex::new(Loader {})),
+            Some(Arc::new(Mutex::new(Loader {}))),
+            &opts.db_path,
+        )
+        .expect("load empty cluster db");
         let mut storage: Box<dyn ProjectStorage> = Box::new(cluster);
 
         NewProject {

@@ -1,12 +1,16 @@
-use wiptool_core::{repr, Location, PathSegment, ProjectDir, ProjectStorage, Status, Version};
+use wiptool_core::{
+    Location, PathSegment, ProjectDir, ProjectStorage, Status, Version, repr,
+    storage::{ReadResolver, WriteResolver},
+};
 
-use anyhow::{anyhow, bail, ensure, Result};
+use anyhow::{Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use std::{
     collections::HashMap,
-    fs::File,
-    io::{Read, Write},
+    fmt::Debug,
+    io::Write,
+    sync::{Arc, Mutex},
 };
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -61,10 +65,24 @@ represents a file at location that contains a toml describing the project
 idealy it should be a status.toml at the root of the project dir
 it also contains the project
 */
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct StatusDB {
     pub project: TomlProject,
     pub storage_location: Location,
+
+    #[serde(skip)]
+    pub writer: Option<Arc<Mutex<dyn WriteResolver>>>,
+    #[serde(skip)]
+    pub reader: Option<Arc<Mutex<dyn ReadResolver>>>,
+}
+
+impl Debug for StatusDB {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusDB")
+            .field("project", &self.project)
+            .field("storage_location", &self.storage_location)
+            .finish()
+    }
 }
 
 impl StatusDB {
@@ -79,23 +97,24 @@ impl StatusDB {
         return Ok(());
     }
 
-    pub fn new(storage_location: Location) -> Result<Self> {
-        let string = match &storage_location {
-            Location::Local(path) => {
-                log::debug!("StatusDB loading toml file at: {}", path.display());
-                let mut file = File::open(path)?;
-                let mut buf = String::new();
-                file.read_to_string(&mut buf)?;
-                buf
-            }
-            Location::URL(_) => bail!("loading project data from URL is not supported yet"),
-        };
+    pub fn new(
+        reader: Arc<Mutex<dyn ReadResolver>>,
+        writer: Option<Arc<Mutex<dyn WriteResolver>>>,
+        storage_location: Location,
+    ) -> Result<Self> {
+        let mut string = String::new();
+        let k = Arc::clone(&reader);
+        let mut readr = k.lock().unwrap();
+        let mut read = readr.get_read(&storage_location)?;
+        read.read_to_string(&mut string)?;
 
         let project: TomlProject = toml::from_str(string.as_str())?;
 
         return Ok(StatusDB {
             project: project,
             storage_location,
+            reader: Some(reader),
+            writer,
         });
     }
 
@@ -183,6 +202,15 @@ impl StatusDB {
 }
 
 impl ProjectStorage for StatusDB {
+    fn set_write_resolver(&mut self, w: Arc<Mutex<dyn WriteResolver>>) -> Result<()> {
+        self.writer = Some(w);
+        return Ok(());
+    }
+
+    fn set_read_resolver(&mut self, r: Arc<Mutex<dyn ReadResolver>>) -> Result<()> {
+        self.reader = Some(r);
+        return Ok(());
+    }
     fn project_exists(&mut self, path: ProjectDir) -> Result<bool> {
         self.ensure_project(&path)?;
         ensure!(path.len() == 1);
@@ -468,19 +496,19 @@ impl ProjectStorage for StatusDB {
     }
 
     fn commit_changes(&mut self) -> Result<()> {
-        let path = if let Location::Local(path) = &self.storage_location {
-            path
-        } else {
-            bail!("Cannot edit url data")
-        };
-
         log::debug!("StatusDB:: data saved {self:#?}");
-        let mut file = File::create(path)?;
-        let buf = toml::to_string_pretty(&self.project)?;
-        file.write_all(buf.as_bytes())?;
-        log::debug!("StatusDB:: saved data to {}", path.display());
+        if let Some(arc_writer) = self.writer.clone() {
+            let k = Arc::clone(&arc_writer);
+            let mut writer = k.lock().unwrap();
 
-        return Ok(());
+            let mut writer = writer.get_writer(&self.storage_location)?;
+            let buf = toml::to_string_pretty(&self.project)?;
+            writer.write_all(buf.as_bytes())?;
+            log::debug!("StatusDB:: saved data to {:?}", self.storage_location);
+
+            return Ok(());
+        }
+        todo!("writer is not defined {}", self.writer.is_some())
     }
 
     fn create_project(&mut self, _: ProjectDir, _: repr::Project, _: Location) -> Result<()> {

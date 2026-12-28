@@ -1,8 +1,23 @@
 use anyhow::Result;
 
 use crate::{Location, Milestone, Project, ProjectDir, Status, Task};
+use std::{
+    io::{Read, Write},
+    sync::{Arc, Mutex},
+};
+
+pub trait WriteResolver {
+    fn get_writer(&mut self, loc: &dyn AsRef<Location>) -> std::io::Result<Box<dyn Write>>;
+}
+
+pub trait ReadResolver {
+    fn get_read(&mut self, loc: &dyn AsRef<Location>) -> std::io::Result<Box<dyn Read>>;
+}
 
 pub trait ProjectStorage {
+    fn set_write_resolver(&mut self, w: Arc<Mutex<dyn WriteResolver>>) -> Result<()>;
+    fn set_read_resolver(&mut self, w: Arc<Mutex<dyn ReadResolver>>) -> Result<()>;
+
     fn task_exists(&mut self, path: ProjectDir) -> Result<bool>;
     fn project_exists(&mut self, path: ProjectDir) -> Result<bool>;
 

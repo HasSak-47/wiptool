@@ -1,13 +1,16 @@
-use wiptool_core::{Location, PathSegment, ProjectDir, ProjectStorage, Status, repr};
+use wiptool_core::{
+    Location, PathSegment, ProjectDir, ProjectStorage, Status, repr,
+    storage::{ReadResolver, WriteResolver},
+};
 
 use anyhow::{Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use std::{
     collections::HashMap,
-    fs::File,
-    io::{Read, Write},
-    path::PathBuf,
+    fmt::Debug,
+    io::Write,
+    sync::{Arc, Mutex},
 };
 
 use crate::{
@@ -30,12 +33,25 @@ struct StatusInstance {
 /**
 keeps track of all the status.toml databases
 */
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct StatusCluster {
     #[serde(skip_serializing_if = "HashMap::is_empty", default)]
     instances: HashMap<ProjectDir, StatusInstance>,
+
     #[serde(skip)]
-    db_path: PathBuf,
+    db_path: Location,
+    #[serde(skip)]
+    writer: Option<Arc<Mutex<dyn WriteResolver>>>,
+    #[serde(skip)]
+    reader: Option<Arc<Mutex<dyn ReadResolver>>>,
+}
+impl Debug for StatusCluster {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StatusCluster")
+            .field("instances", &self.instances)
+            .field("db_path", &self.db_path)
+            .finish()
+    }
 }
 
 impl StatusCluster {
@@ -52,21 +68,35 @@ impl StatusCluster {
     }
 
     pub fn save(&self) -> Result<()> {
-        log::info!("saving db @ {}", self.db_path.display());
-        let mut file = File::create(&self.db_path)?;
-        let buf = toml::to_string_pretty(self)?;
-        file.write_all(buf.as_bytes())?;
-
-        Ok(())
+        if let Some(writer) = self.writer.clone() {
+            log::info!("saving db @ {:?}", self.db_path);
+            let buf = toml::to_string_pretty(self)?;
+            let mut lock = writer.lock().unwrap();
+            let mut writer = lock.get_writer(&self.db_path)?;
+            writer.write_all(buf.as_bytes())?;
+            return Ok(());
+        }
+        todo!()
     }
 
-    pub fn load<P: AsRef<std::path::Path>>(path: P) -> Result<Self> {
-        let mut file = File::open(&path)?;
-        let mut buf = String::new();
+    pub fn load<L: Into<Location>>(
+        reader: Arc<Mutex<dyn ReadResolver>>,
+        writer: Option<Arc<Mutex<dyn WriteResolver>>>,
+        loc: L,
+    ) -> Result<Self> {
+        let loc = loc.into();
+        let k = Arc::clone(&reader);
+        let mut readr = k.lock().unwrap();
+        let mut read = readr.get_read(&loc)?;
 
-        file.read_to_string(&mut buf)?;
+        let mut buf = String::new();
+        read.read_to_string(&mut buf)?;
+
         let mut data: StatusCluster = toml::from_str(buf.as_str())?;
-        data.db_path = path.as_ref().to_path_buf();
+        data.db_path = loc;
+        data.reader = Some(reader);
+        data.writer = writer;
+
         return Ok(data);
     }
 
@@ -78,7 +108,11 @@ impl StatusCluster {
             .ok_or(anyhow!("could not find project"))?;
 
         if instance.db.is_none() {
-            instance.db = Some(StatusDB::new(instance.storage_location.clone())?);
+            instance.db = Some(StatusDB::new(
+                self.reader.clone().unwrap(),
+                self.writer.clone(),
+                instance.storage_location.clone(),
+            )?);
         }
 
         Ok(instance.db.as_mut().unwrap())
@@ -86,6 +120,15 @@ impl StatusCluster {
 }
 
 impl ProjectStorage for StatusCluster {
+    fn set_write_resolver(&mut self, w: Arc<Mutex<dyn WriteResolver>>) -> Result<()> {
+        self.writer = Some(w);
+        return Ok(());
+    }
+    fn set_read_resolver(&mut self, r: Arc<Mutex<dyn ReadResolver>>) -> Result<()> {
+        self.reader = Some(r);
+        return Ok(());
+    }
+
     fn project_exists(&mut self, path: ProjectDir) -> Result<bool> {
         return Ok(self.get_instance_db(&path).is_ok());
     }
@@ -279,6 +322,8 @@ impl ProjectStorage for StatusCluster {
         let mut db = StatusDB {
             project: db_project,
             storage_location: storage_location.clone(),
+            reader: self.reader.clone(),
+            writer: self.writer.clone(),
         };
         db.commit_changes()?;
 
@@ -380,6 +425,8 @@ mod tests {
                 }],
             },
             storage_location: Location::Local("unused.toml".into()),
+            reader: None,
+            writer: None,
         };
 
         db.rename_task(

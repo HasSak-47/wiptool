@@ -18,6 +18,24 @@ pub enum Location {
     URL(String),
 }
 
+impl AsRef<Location> for Location {
+    fn as_ref(&self) -> &Location {
+        self
+    }
+}
+
+impl Default for Location {
+    fn default() -> Self {
+        Self::Local(PathBuf::default())
+    }
+}
+
+impl<P: Into<std::path::PathBuf>> From<P> for Location {
+    fn from(value: P) -> Self {
+        Location::Local(value.into())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TodoStatus {
     #[default]
@@ -145,7 +163,7 @@ impl FromStr for Status {
                 return Err(format!(
                     "invalid status '{input}', expected one of: {}",
                     Status::accepted_values().join(", ")
-                ))
+                ));
             }
         };
 
@@ -190,7 +208,7 @@ impl Status {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Project {
     pub name: String,
     pub edition: Version,
@@ -211,7 +229,7 @@ pub struct Project {
     pub milestones: HashMap<String, Milestone>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Milestone {
     pub status: Status,
     pub version: Option<Version>,
@@ -219,7 +237,7 @@ pub struct Milestone {
     pub tasks: HashMap<String, Task>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Task {
     pub todo: bool,
     pub priority: Option<f64>,

@@ -4,13 +4,21 @@ pub mod milestones;
 pub mod projects;
 pub mod tasks;
 
-use std::{env::current_dir, fs::File, path::PathBuf};
+use std::{
+    env::current_dir,
+    fs::File,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
 
 use crate::cli::{milestones::MilestoneCommands, projects::ProjectCommands, tasks::TaskCommands};
-use wiptool_core::{Location, ProjectDir, ProjectStorage};
+use wiptool_core::{
+    Location, ProjectDir, ProjectStorage,
+    storage::{ReadResolver, WriteResolver},
+};
 
 use self::completion::Completion;
 
@@ -66,6 +74,29 @@ enum Commands {
     Completion(Completion),
 }
 
+struct Loader {}
+
+impl WriteResolver for Loader {
+    fn get_writer(
+        &mut self,
+        loc: &dyn AsRef<Location>,
+    ) -> std::io::Result<Box<dyn std::io::Write>> {
+        return Ok(Box::new(match loc.as_ref() {
+            Location::Local(path) => File::create(path)?,
+            _ => todo!(),
+        }));
+    }
+}
+
+impl ReadResolver for Loader {
+    fn get_read(&mut self, loc: &dyn AsRef<Location>) -> std::io::Result<Box<dyn std::io::Read>> {
+        return Ok(Box::new(match loc.as_ref() {
+            Location::Local(path) => File::open(path)?,
+            _ => todo!(),
+        }));
+    }
+}
+
 pub fn run() -> Result<()> {
     let cli = Cli::parse();
     let mut opts = cli.opts;
@@ -100,7 +131,11 @@ pub fn run() -> Result<()> {
         let _ = File::create(&opts.db_path);
     }
 
-    let cluster = wiptool_dbs::StatusCluster::load(&opts.db_path)?;
+    let cluster = wiptool_dbs::StatusCluster::load(
+        Arc::new(Mutex::new(Loader {})),
+        Some(Arc::new(Mutex::new(Loader {}))),
+        &opts.db_path,
+    )?;
     log::debug!("storage: {cluster:?}");
     let mut storage: Box<dyn ProjectStorage> = Box::new(cluster);
 
