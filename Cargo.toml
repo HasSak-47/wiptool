@@ -3,6 +3,7 @@ members = [
     "crates/wiptool-core",
     "crates/wiptool-dbs",
     "crates/wiptool-cli",
+    "crates/wiptool-wasm",
 ]
 resolver = "2"
 
